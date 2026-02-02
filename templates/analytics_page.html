@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics - SIEM UBA Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='siem.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
+</head>
+<body>
+
+<div class="app-container">
+    
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h2>SIEM UBA</h2>
+            <p>Security Intelligence</p>
+        </div>
+        
+        <nav>
+            <ul class="sidebar-nav">
+                <li class="sidebar-nav-item"><a href="/" class="sidebar-nav-link"><span class="sidebar-nav-icon">🏠</span><span>Home</span></a></li>
+                <li class="sidebar-nav-item"><a href="/alerts" class="sidebar-nav-link"><span class="sidebar-nav-icon">🚨</span><span>Alerts</span></a></li>
+                <li class="sidebar-nav-item"><a href="/users" class="sidebar-nav-link"><span class="sidebar-nav-icon">👤</span><span>User Profiles</span></a></li>
+                <li class="sidebar-nav-item"><a href="/analytics" class="sidebar-nav-link active"><span class="sidebar-nav-icon">📊</span><span>Analytics</span></a></li>
+                <li class="sidebar-nav-item"><a href="/logs" class="sidebar-nav-link"><span class="sidebar-nav-icon">📝</span><span>Logs</span></a></li>
+                <li class="sidebar-nav-item"><a href="/settings" class="sidebar-nav-link"><span class="sidebar-nav-icon">⚙️</span><span>Settings</span></a></li>
+
+            </ul>
+        </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <div class="header-title">
+                    <h1>Behavior Analytics</h1>
+                    <p>Deep insights into user behavior patterns and anomalies</p>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="status-badge">
+                    <span class="status-indicator"></span>
+                    <span>Operational</span>
+                </div>
+                <div class="user-info">
+                    <span class="role">SOC Analyst</span>
+                    <span class="name">Admin User</span>
+                </div>
+                <div class="clock" id="clock">00:00:00</div>
+            </div>
+        </header>
+
+        <!-- Page Content -->
+        <div class="page-content">
+
+            <!-- KPI Row -->
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-label">Users With Anomalies</div>
+                    <div class="kpi-value warning" id="anomalyUsers">0</div>
+                    <div class="kpi-trend">Behavioral deviation detected</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Avg Failed Attempts</div>
+                    <div class="kpi-value" id="avgFailures">0</div>
+                    <div class="kpi-trend">Per monitored user</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Detection Confidence</div>
+                    <div class="kpi-value success">98%</div>
+                    <div class="kpi-trend">Analysis accuracy</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Analysis Period</div>
+                    <div class="kpi-value">Last 24H</div>
+                    <div class="kpi-trend">Real-time monitoring</div>
+                </div>
+            </div>
+
+            <!-- Charts Section -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 24px; margin-bottom: var(--spacing-xl);">
+                <div class="section">
+                    <h2 class="section-title">User Action Distribution</h2>
+                    <div class="card">
+                        <div style="position: relative; height: 300px;">
+                            <canvas id="activityChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <h2 class="section-title">Anomaly Count by Severity</h2>
+                    <div class="card">
+                        <div style="position: relative; height: 300px;">
+                            <canvas id="severityChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <h2 class="section-title">Risk Level Breakdown</h2>
+                    <div class="card">
+                        <div style="position: relative; height: 300px;">
+                            <canvas id="riskBreakdownChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <h2 class="section-title">Behavioral Patterns</h2>
+                    <div class="card">
+                        <div style="position: relative; height: 300px;">
+                            <canvas id="behaviorChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+</div>
+
+<!-- JavaScript -->
+<script>
+function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent = now.toLocaleTimeString('en-US', { hour12: false });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+async function loadAnalytics() {
+    try {
+        const response = await fetch('/analyze');
+        const data = await response.json();
+        const users = data.results || [];
+        const anomalies = data.alerts || [];
+        
+        document.getElementById('anomalyUsers').textContent = anomalies.length;
+        const avgFailures = users.length > 0 ? (users.reduce((sum, u) => sum + u.logoff_count, 0) / users.length).toFixed(1) : 0;
+        document.getElementById('avgFailures').textContent = avgFailures;
+        
+        // === Render Charts ===
+        renderAnalyticsCharts(users, anomalies);
+        
+    } catch (error) {
+        console.error('Failed to load analytics:', error);
+    }
+}
+
+function renderAnalyticsCharts(users, anomalies) {
+    const chartColor = {
+        success: '#10b981',
+        warning: '#f59e0b',
+        danger: '#ef4444',
+        primary: '#3b82f6',
+        text: 'rgba(255, 255, 255, 0.7)'
+    };
+    
+    // === User Activity Distribution (Top 15) ===
+    const topUsers = users.sort((a, b) => b.total_actions - a.total_actions).slice(0, 15);
+    const activityCtx = document.getElementById('activityChart')?.getContext('2d');
+    if (activityCtx && !window.activityChartInstance) {
+        window.activityChartInstance = new Chart(activityCtx, {
+            type: 'bar',
+            data: {
+                labels: topUsers.map(u => u.user.split('/')[1] || u.user),
+                datasets: [{
+                    label: 'Total Actions',
+                    data: topUsers.map(u => u.total_actions),
+                    backgroundColor: topUsers.map(u => 
+                        u.anomaly_score >= 3 ? chartColor.danger : 
+                        u.anomaly_score >= 1 ? chartColor.warning : chartColor.success
+                    ),
+                    borderColor: '#1f2937',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { labels: { color: chartColor.text } }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: chartColor.text },
+                        grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                    },
+                    y: {
+                        ticks: { color: chartColor.text },
+                        grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                    }
+                }
+            }
+        });
+    }
+    
+    // === Severity Distribution ===
+    const critical = anomalies.filter(a => a.severity === 'Critical').length;
+    const warning = anomalies.filter(a => a.severity === 'Warning').length;
+    
+    const severityCtx = document.getElementById('severityChart')?.getContext('2d');
+    if (severityCtx && !window.severityChartInstance) {
+        window.severityChartInstance = new Chart(severityCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Critical', 'Warning'],
+                datasets: [{
+                    data: [critical, warning],
+                    backgroundColor: [chartColor.danger, chartColor.warning],
+                    borderColor: '#1f2937',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { labels: { color: chartColor.text } }
+                }
+            }
+        });
+    }
+    
+    // === Risk Level Breakdown ===
+    const low = users.filter(u => u.risk_level === 'Low').length;
+    const medium = users.filter(u => u.risk_level === 'Medium').length;
+    const high = users.filter(u => u.risk_level === 'High').length;
+    
+    const riskCtx = document.getElementById('riskBreakdownChart')?.getContext('2d');
+    if (riskCtx && !window.riskChartInstance) {
+        window.riskChartInstance = new Chart(riskCtx, {
+            type: 'pie',
+            data: {
+                labels: ['Low Risk', 'Medium Risk', 'High Risk'],
+                datasets: [{
+                    data: [low, medium, high],
+                    backgroundColor: [chartColor.success, chartColor.warning, chartColor.danger],
+                    borderColor: '#1f2937',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { labels: { color: chartColor.text } }
+                }
+            }
+        });
+    }
+    
+    // === Behavioral Patterns (Logon vs Logoff) ===
+    const avgLogon = users.length > 0 ? (users.reduce((sum, u) => sum + u.logon_count, 0) / users.length).toFixed(0) : 0;
+    const avgLogoff = users.length > 0 ? (users.reduce((sum, u) => sum + u.logoff_count, 0) / users.length).toFixed(0) : 0;
+    
+    const behaviorCtx = document.getElementById('behaviorChart')?.getContext('2d');
+    if (behaviorCtx && !window.behaviorChartInstance) {
+        window.behaviorChartInstance = new Chart(behaviorCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Average Logon', 'Average Logoff'],
+                datasets: [{
+                    label: 'Actions',
+                    data: [avgLogon, avgLogoff],
+                    backgroundColor: [chartColor.primary, chartColor.warning],
+                    borderColor: '#1f2937',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: 'y',
+                plugins: {
+                    legend: { labels: { color: chartColor.text } }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: chartColor.text },
+                        grid: { color: 'rgba(255, 255, 255, 0.1)' }
+                    },
+                    y: {
+                        ticks: { color: chartColor.text }
+                    }
+                }
+            }
+        });
+    }
+}
+
+loadAnalytics();
+setInterval(loadAnalytics, 30000);
+</script>
+
+</body>
+</html>

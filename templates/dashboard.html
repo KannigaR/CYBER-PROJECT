@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIEM UBA Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<!-- Navigation -->
+<nav class="navbar">
+    <div class="nav-container">
+        <a href="/" class="nav-brand">SIEM Intelligence</a>
+        <ul class="nav-menu">
+            <li><a href="/" class="active">Dashboard</a></li>
+            <li><a href="/analytics">Analytics</a></li>
+            <li><a href="/reports">Reports</a></li>
+        </ul>
+    </div>
+</nav>
+
+<div class="header">
+    <div class="header-content">
+        <h1 class="title">SIEM Intelligence</h1>
+        <p class="subtitle">User Behavior Analytics & Threat Detection</p>
+    </div>
+</div>
+
+<div class="container">
+
+    <!-- STAT CARDS -->
+    <div class="metrics">
+        <div class="metric-card">
+            <div class="metric-header">Total Users</div>
+            <div class="metric-value" id="totalUsers">0</div>
+            <div class="metric-bar"><div class="metric-bar-fill" id="userBar"></div></div>
+        </div>
+
+        <div class="metric-card alert-card">
+            <div class="metric-header">Threats Detected</div>
+            <div class="metric-value danger" id="anomalyCount">0</div>
+            <div class="metric-bar"><div class="metric-bar-fill danger" id="threatBar"></div></div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-header">System Status</div>
+            <div class="metric-value" id="systemStatus">ACTIVE</div>
+            <div class="status-indicator"></div>
+        </div>
+    </div>
+
+    <!-- ALERTS SECTION -->
+    <div class="alert-section">
+        <div class="section-header">
+            <h2>Security Status</h2>
+            <div class="header-icon"></div>
+        </div>
+        <div id="alertBox" class="alert-banner alert-ok">
+            <span class="alert-icon">✅</span>
+            <span class="alert-text">No anomalies detected</span>
+        </div>
+    </div>
+
+    <!-- USER TABLE -->
+    <div class="table-section">
+        <div class="section-header">
+            <h2>User Activity Monitor</h2>
+            <div class="header-icon"></div>
+        </div>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th><span class="col-header">User ID</span></th>
+                        <th><span class="col-header">Actions</span></th>
+                        <th><span class="col-header">Failed Attempts</span></th>
+                        <th><span class="col-header">Risk Level</span></th>
+                    </tr>
+                </thead>
+                <tbody id="userTable">
+                    <!-- Dynamic rows -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- JAVASCRIPT -->
+<script>
+async function loadSIEMData() {
+    try {
+        const response = await fetch("/analyze");
+        const data = await response.json();
+
+        const totalUsers = data.results.length;
+        const threatCount = data.alerts.length;
+
+        // Update metric cards
+        document.getElementById("totalUsers").innerText = totalUsers;
+        document.getElementById("anomalyCount").innerText = threatCount;
+        document.getElementById("userBar").style.width = totalUsers > 0 ? (totalUsers / 10 * 100) + "%" : "0%";
+        document.getElementById("threatBar").style.width = threatCount > 0 ? (threatCount / totalUsers * 100) + "%" : "0%";
+
+        // Update alert banner
+        const alertBox = document.getElementById("alertBox");
+        if (threatCount > 0) {
+            alertBox.innerHTML = '<span class="alert-icon">🚨</span><span class="alert-text">Insider threat detected - ' + threatCount + ' anomalies found</span>';
+            alertBox.className = "alert-banner danger";
+        } else {
+            alertBox.innerHTML = '<span class="alert-icon">✅</span><span class="alert-text">No anomalies detected - System healthy</span>';
+            alertBox.className = "alert-banner alert-ok";
+        }
+
+        // Populate table
+        const tableBody = document.getElementById("userTable");
+        tableBody.innerHTML = "";
+
+        data.results.forEach(user => {
+            const row = document.createElement("tr");
+            const riskLevel = user.anomaly === 1 ? "danger" : "normal";
+            const riskText = user.anomaly === 1 ? "HIGH RISK" : "SECURE";
+
+            row.innerHTML = `
+                <td>${user.user}</td>
+                <td>${user.total_actions}</td>
+                <td>${user.failed_logins}</td>
+                <td>
+                    <span class="status ${riskLevel}">
+                        ${user.anomaly === 1 ? "🚨 " : "✓ "}${riskText}
+                    </span>
+                </td>
+            `;
+
+            tableBody.appendChild(row);
+        });
+
+    } catch (error) {
+        console.error("Error loading SIEM data:", error);
+        document.getElementById("alertBox").innerHTML = '<span class="alert-icon">⚠️</span><span class="alert-text">Failed to load data - Check server connection</span>';
+        document.getElementById("alertBox").className = "alert-banner danger";
+    }
+}
+
+// Load on page start
+loadSIEMData();
+
+// Auto refresh every 10 seconds (SOC-like)
+setInterval(loadSIEMData, 10000);
+</script>
+
+</body>
+</html>

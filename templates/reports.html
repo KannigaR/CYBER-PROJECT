@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports - SIEM Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style-light.css') }}">
+</head>
+<body>
+
+<!-- Navigation -->
+<nav class="navbar">
+    <div class="nav-container">
+        <a href="/" class="nav-brand">SIEM Intelligence</a>
+        <ul class="nav-menu">
+            <li><a href="/">Dashboard</a></li>
+            <li><a href="/analytics">Analytics</a></li>
+            <li><a href="/reports" class="active">Reports</a></li>
+        </ul>
+    </div>
+</nav>
+
+<!-- Header -->
+<div class="header">
+    <div class="header-content">
+        <h1 class="title">User Behavior Reports</h1>
+        <p class="subtitle">Comprehensive analysis of user activity patterns and behavioral anomalies</p>
+    </div>
+</div>
+
+<div class="container">
+
+    <!-- Overview Metrics -->
+    <div class="metrics">
+        <div class="metric-card">
+            <div class="metric-header">Total Users Monitored</div>
+            <div class="metric-value" id="totalUsers">0</div>
+            <div class="metric-bar"><div class="metric-bar-fill" id="userBar"></div></div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-header">Avg Actions per User</div>
+            <div class="metric-value" id="avgActions">0</div>
+            <div class="metric-bar"><div class="metric-bar-fill" id="actionBar"></div></div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-header">Anomaly Rate</div>
+            <div class="metric-value warning" id="anomalyRate">0%</div>
+            <div class="metric-bar"><div class="metric-bar-fill danger" id="anomalyBar"></div></div>
+        </div>
+    </div>
+
+    <!-- Activity Distribution Chart -->
+    <div class="chart-container">
+        <h3 class="chart-title">User Activity Distribution</h3>
+        <div class="chart-placeholder">📈 Activity levels across users (placeholder)</div>
+    </div>
+
+    <!-- User Statistics Cards -->
+    <div class="section-header">
+        <h2>User Statistics</h2>
+        <div class="header-icon"></div>
+    </div>
+
+    <div class="cards-grid" id="userStatsGrid">
+        <!-- Dynamic user cards -->
+    </div>
+
+    <!-- Detailed User Report -->
+    <div class="section-header" style="margin-top: 40px;">
+        <h2>Detailed User Report</h2>
+        <div class="header-icon"></div>
+    </div>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th><span class="col-header">User</span></th>
+                    <th><span class="col-header">Total Actions</span></th>
+                    <th><span class="col-header">Failed Attempts</span></th>
+                    <th><span class="col-header">Behavioral Score</span></th>
+                    <th><span class="col-header">Risk Classification</span></th>
+                </tr>
+            </thead>
+            <tbody id="reportTable">
+                <!-- Dynamic rows -->
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Summary Section -->
+    <div class="chart-container" style="margin-top: 40px;">
+        <h3 class="chart-title">Key Findings</h3>
+        <div style="line-height: 1.8; color: #4a5568;">
+            <p><strong>✓ System Overview:</strong> All monitored users show baseline activity patterns.</p>
+            <p><strong>⚠ Alert Threshold:</strong> Users with >1 failed login attempts flagged for review.</p>
+            <p><strong>📊 Detection Method:</strong> Real-time behavioral analysis using anomaly detection.</p>
+            <p><strong>🎯 Recommendation:</strong> Continue monitoring high-risk users for further investigation.</p>
+        </div>
+    </div>
+
+</div>
+
+<!-- JAVASCRIPT -->
+<script>
+async function loadReports() {
+    try {
+        const response = await fetch("/analyze");
+        const data = await response.json();
+        
+        const users = data.results || [];
+        const threats = data.alerts || [];
+        
+        // Update metrics
+        document.getElementById("totalUsers").innerText = users.length;
+        document.getElementById("userBar").style.width = (users.length / 10 * 100) + "%";
+        
+        const totalActions = users.reduce((sum, u) => sum + u.total_actions, 0);
+        const avgActions = users.length > 0 ? Math.round(totalActions / users.length) : 0;
+        document.getElementById("avgActions").innerText = avgActions;
+        document.getElementById("actionBar").style.width = (avgActions / 20 * 100) + "%";
+        
+        const anomalyRate = users.length > 0 ? Math.round((threats.length / users.length) * 100) : 0;
+        document.getElementById("anomalyRate").innerText = anomalyRate + "%";
+        document.getElementById("anomalyBar").style.width = anomalyRate + "%";
+
+        // User Statistics Cards
+        const statsGrid = document.getElementById("userStatsGrid");
+        statsGrid.innerHTML = "";
+
+        users.forEach(user => {
+            const card = document.createElement("div");
+            card.className = "info-card";
+            const isAnomalous = user.anomaly === 1;
+            
+            card.innerHTML = `
+                <div class="card-title">${user.user}</div>
+                <div class="card-value">${user.total_actions}</div>
+                <div class="card-detail">Actions recorded</div>
+                <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
+                    <span class="status ${isAnomalous ? 'danger' : 'normal'}" style="display: inline-block; margin-top: 8px;">
+                        ${isAnomalous ? '🚨 Anomalous' : '✓ Normal'}
+                    </span>
+                </div>
+            `;
+            
+            statsGrid.appendChild(card);
+        });
+
+        // Detailed Report Table
+        const reportTable = document.getElementById("reportTable");
+        reportTable.innerHTML = "";
+
+        users.forEach(user => {
+            const row = document.createElement("tr");
+            const behavioralScore = 100 - (user.failed_logins * 15);
+            const scoreClass = user.anomaly === 1 ? "danger" : "normal";
+
+            row.innerHTML = `
+                <td><strong>${user.user}</strong></td>
+                <td>${user.total_actions}</td>
+                <td>${user.failed_logins}</td>
+                <td>
+                    <span style="font-weight: 600; color: ${user.anomaly === 1 ? '#dc2626' : '#2563eb'};">
+                        ${Math.max(0, behavioralScore)}%
+                    </span>
+                </td>
+                <td><span class="status ${scoreClass}">${user.anomaly === 1 ? '🚨 High Risk' : '✓ Normal'}</span></td>
+            `;
+
+            reportTable.appendChild(row);
+        });
+
+    } catch (error) {
+        console.error("Error loading reports:", error);
+    }
+}
+
+// Load on page start
+loadReports();
+
+// Auto refresh every 10 seconds
+setInterval(loadReports, 10000);
+</script>
+
+</body>
+</html>

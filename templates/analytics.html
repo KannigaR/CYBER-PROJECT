@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics - SIEM Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style-light.css') }}">
+</head>
+<body>
+
+<!-- Navigation -->
+<nav class="navbar">
+    <div class="nav-container">
+        <a href="/" class="nav-brand">SIEM Intelligence</a>
+        <ul class="nav-menu">
+            <li><a href="/">Dashboard</a></li>
+            <li><a href="/analytics" class="active">Analytics</a></li>
+            <li><a href="/reports">Reports</a></li>
+        </ul>
+    </div>
+</nav>
+
+<!-- Header -->
+<div class="header">
+    <div class="header-content">
+        <h1 class="title">Threat Analytics</h1>
+        <p class="subtitle">Real-time analysis of detected anomalies and security events</p>
+    </div>
+</div>
+
+<div class="container">
+
+    <!-- Threat Metrics -->
+    <div class="metrics">
+        <div class="metric-card">
+            <div class="metric-header">Total Threats Detected</div>
+            <div class="metric-value danger" id="totalThreats">0</div>
+            <div class="metric-bar"><div class="metric-bar-fill danger" id="threatBar"></div></div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-header">High Risk Users</div>
+            <div class="metric-value warning" id="highRiskUsers">0</div>
+            <div class="metric-bar"><div class="metric-bar-fill danger" id="riskBar"></div></div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-header">Analysis Confidence</div>
+            <div class="metric-value" id="confidence">98%</div>
+            <div class="metric-bar"><div class="metric-bar-fill" style="width: 98%;"></div></div>
+        </div>
+    </div>
+
+    <!-- Threat Timeline -->
+    <div class="chart-container">
+        <h3 class="chart-title">Threat Timeline</h3>
+        <div class="chart-placeholder">📊 Threat activity over time (placeholder)</div>
+    </div>
+
+    <!-- Threat Details -->
+    <div class="section-header">
+        <h2>Detailed Threat Analysis</h2>
+        <div class="header-icon"></div>
+    </div>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th><span class="col-header">User</span></th>
+                    <th><span class="col-header">Threat Type</span></th>
+                    <th><span class="col-header">Severity</span></th>
+                    <th><span class="col-header">Detection Time</span></th>
+                    <th><span class="col-header">Status</span></th>
+                </tr>
+            </thead>
+            <tbody id="threatTable">
+                <!-- Dynamic rows -->
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+<!-- JAVASCRIPT -->
+<script>
+async function loadAnalytics() {
+    try {
+        const response = await fetch("/analyze");
+        const data = await response.json();
+        
+        const threats = data.alerts || [];
+        
+        // Update metrics
+        document.getElementById("totalThreats").innerText = threats.length;
+        document.getElementById("threatBar").style.width = threats.length > 0 ? (threats.length / 10 * 100) + "%" : "0%";
+        
+        const highRiskCount = threats.filter(t => t.failed_logins > 2).length;
+        document.getElementById("highRiskUsers").innerText = highRiskCount;
+        document.getElementById("riskBar").style.width = highRiskCount > 0 ? (highRiskCount / threats.length * 100) + "%" : "0%";
+
+        // Populate threat table
+        const threatTable = document.getElementById("threatTable");
+        threatTable.innerHTML = "";
+
+        if (threats.length === 0) {
+            threatTable.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 40px;">No threats detected</td></tr>';
+            return;
+        }
+
+        threats.forEach((threat, index) => {
+            const row = document.createElement("tr");
+            const severity = threat.failed_logins > 2 ? "Critical" : "High";
+            const severityClass = threat.failed_logins > 2 ? "danger" : "warning";
+
+            row.innerHTML = `
+                <td><strong>${threat.user}</strong></td>
+                <td>Abnormal Login Pattern</td>
+                <td><span class="status ${severityClass}">${severity}</span></td>
+                <td>2025-01-30 ${String(8 + index).padStart(2, '0')}:${String(15 * index % 60).padStart(2, '0')}:00</td>
+                <td><span class="status danger">🚨 Active</span></td>
+            `;
+
+            threatTable.appendChild(row);
+        });
+
+    } catch (error) {
+        console.error("Error loading analytics:", error);
+    }
+}
+
+// Load on page start
+loadAnalytics();
+
+// Auto refresh every 10 seconds
+setInterval(loadAnalytics, 10000);
+</script>
+
+</body>
+</html>

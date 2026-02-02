@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings - SIEM UBA Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='siem.css') }}">
+    <style>
+        .settings-section {
+            background: var(--color-bg);
+            border: 1px solid var(--color-border);
+            border-radius: 6px;
+            padding: var(--spacing-lg);
+            margin-bottom: var(--spacing-lg);
+        }
+        
+        .settings-section h3 {
+            font-size: var(--font-size-lg);
+            font-weight: 600;
+            margin-bottom: var(--spacing-md);
+            color: var(--color-text);
+        }
+        
+        .setting-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: var(--spacing-md);
+            border-bottom: 1px solid var(--color-border-light);
+        }
+        
+        .setting-item:last-child {
+            border-bottom: none;
+        }
+        
+        .setting-label {
+            flex: 1;
+        }
+        
+        .setting-label strong {
+            display: block;
+            font-size: var(--font-size-base);
+            color: var(--color-text);
+            margin-bottom: var(--spacing-xs);
+        }
+        
+        .setting-label small {
+            display: block;
+            color: var(--color-text-tertiary);
+            font-size: var(--font-size-sm);
+        }
+        
+        .setting-control {
+            display: flex;
+            gap: var(--spacing-sm);
+            align-items: center;
+        }
+        
+        .setting-control input[type="number"],
+        .setting-control select {
+            padding: var(--spacing-sm) var(--spacing-md);
+            border: 1px solid var(--color-border);
+            border-radius: 4px;
+            font-family: var(--font-family);
+            font-size: var(--font-size-base);
+        }
+        
+        .toggle {
+            width: 48px;
+            height: 28px;
+            background: var(--color-border);
+            border: none;
+            border-radius: 14px;
+            cursor: pointer;
+            position: relative;
+            transition: background-color var(--transition-fast);
+        }
+        
+        .toggle::after {
+            content: '';
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            background: white;
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: left var(--transition-fast);
+        }
+        
+        .toggle.active {
+            background: var(--color-success);
+        }
+        
+        .toggle.active::after {
+            left: 22px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h2>SIEM UBA</h2>
+            <p>Security Intelligence</p>
+        </div>
+        
+        <nav>
+            <ul class="sidebar-nav">
+                <li class="sidebar-nav-item"><a href="/" class="sidebar-nav-link"><span class="sidebar-nav-icon">🏠</span><span>Home</span></a></li>
+                <li class="sidebar-nav-item"><a href="/alerts" class="sidebar-nav-link"><span class="sidebar-nav-icon">🚨</span><span>Alerts</span></a></li>
+                <li class="sidebar-nav-item"><a href="/users" class="sidebar-nav-link"><span class="sidebar-nav-icon">👤</span><span>User Profiles</span></a></li>
+                <li class="sidebar-nav-item"><a href="/analytics" class="sidebar-nav-link"><span class="sidebar-nav-icon">📊</span><span>Analytics</span></a></li>
+                <li class="sidebar-nav-item"><a href="/logs" class="sidebar-nav-link"><span class="sidebar-nav-icon">📝</span><span>Logs</span></a></li>
+                <li class="sidebar-nav-item"><a href="/settings" class="sidebar-nav-link active"><span class="sidebar-nav-icon">⚙️</span><span>Settings</span></a></li>
+
+            </ul>
+        </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <div class="header-title">
+                    <h1>Settings & Configuration</h1>
+                    <p>Manage system thresholds and preferences</p>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="status-badge">
+                    <span class="status-indicator"></span>
+                    <span>Operational</span>
+                </div>
+                <div class="user-info">
+                    <span class="role">SOC Analyst</span>
+                    <span class="name">Admin User</span>
+                </div>
+                <div class="clock" id="clock">00:00:00</div>
+            </div>
+        </header>
+
+        <!-- Page Content -->
+        <div class="page-content">
+
+            <!-- Anomaly Detection Settings -->
+            <div class="settings-section">
+                <h3>📊 Anomaly Detection Thresholds</h3>
+                
+                <div class="setting-item">
+                    <div class="setting-label">
+                        <strong>Failed Login Threshold</strong>
+                        <small>Number of failed logins to flag as anomalous</small>
+                    </div>
+                    <div class="setting-control">
+                        <input type="number" id="failedLoginThreshold" value="1" min="0" max="10">
+                        <span>attempts</span>
+                    </div>
+                </div>
+                
+                <div class="setting-item">
+                    <div class="setting-label">
+                        <strong>Risk Sensitivity</strong>
+                        <small>Adjust detection sensitivity (Low = fewer false positives)</small>
+                    </div>
+                    <div class="setting-control">
+                        <select id="riskSensitivity">
+                            <option value="low">Low</option>
+                            <option value="medium" selected>Medium</option>
+                            <option value="high">High</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Data Source Settings -->
+            <div class="settings-section">
+                <h3>📁 Data Source Configuration</h3>
+                
+                <div class="setting-item">
+                    <div class="setting-label">
+                        <strong>Active Data Source</strong>
+                        <small>Currently monitoring login activity from CERT dataset</small>
+                    </div>
+                    <div class="setting-control">
+                        <select id="dataSource">
+                            <option value="cert" selected>CERT Logon Dataset</option>
+                            <option value="simulated">Simulated Logs</option>
+                            <option value="enterprise">Enterprise SIEM (Future)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="setting-item">
+                    <div class="setting-label">
+                        <strong>Data Retention Period</strong>
+                        <small>How long to store analyzed data</small>
+                    </div>
+                    <div class="setting-control">
+                        <input type="number" id="dataRetention" value="90" min="1" max="365">
+                        <span>days</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- System Preferences -->
+            <div class="settings-section">
+                <h3>⚙️ System Preferences</h3>
+                
+                <div class="setting-item">
+                    <div class="setting-label">
+                        <strong>Auto-Refresh Dashboard</strong>
+                        <small>Automatically refresh data on dashboard</small>
+                    </div>
+                    <div class="setting-control">
+                        <button class="toggle active" onclick="toggleSetting(this)"></button>
+                    </div>
+                </div>
+
+                <div class="setting-item">
+                    <div class="setting-label">
+                        <strong>Refresh Interval</strong>
+                        <small>How often to fetch new data</small>
+                    </div>
+                    <div class="setting-control">
+                        <input type="number" id="refreshInterval" value="30" min="5" max="300">
+                        <span>seconds</span>
+                    </div>
+                </div>
+
+                <div class="setting-item">
+                    <div class="setting-label">
+                        <strong>Alert Notifications</strong>
+                        <small>Enable browser notifications for new alerts</small>
+                    </div>
+                    <div class="setting-control">
+                        <button class="toggle active" onclick="toggleSetting(this)"></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Role-Based Access (Future) -->
+            <div class="settings-section">
+                <h3>🔐 Access Control (Future)</h3>
+                
+                <div class="setting-item">
+                    <div class="setting-label">
+                        <strong>Your Role</strong>
+                        <small>Current access level</small>
+                    </div>
+                    <div class="setting-control">
+                        <span style="padding: var(--spacing-sm) var(--spacing-md); background: #e7f1ff; color: var(--color-primary); border-radius: 4px; font-weight: 500;">
+                            Administrator
+                        </span>
+                    </div>
+                </div>
+
+                <div class="setting-item">
+                    <div class="setting-label">
+                        <strong>Role-Based Dashboards</strong>
+                        <small>Admin vs Analyst views (coming soon)</small>
+                    </div>
+                    <div class="setting-control">
+                        <span style="color: var(--color-text-tertiary); font-size: var(--font-size-sm);">Planned for v2.0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Save Button -->
+            <div style="display: flex; gap: var(--spacing-md); margin-top: var(--spacing-xl);">
+                <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
+                <button class="btn" onclick="resetSettings()">Reset to Defaults</button>
+            </div>
+
+        </div>
+
+    </main>
+
+</div>
+
+<!-- JavaScript -->
+<script>
+function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent = now.toLocaleTimeString('en-US', { hour12: false });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+function toggleSetting(element) {
+    element.classList.toggle('active');
+}
+
+function saveSettings() {
+    const settings = {
+        failedLoginThreshold: document.getElementById('failedLoginThreshold').value,
+        riskSensitivity: document.getElementById('riskSensitivity').value,
+        dataSource: document.getElementById('dataSource').value,
+        dataRetention: document.getElementById('dataRetention').value,
+        refreshInterval: document.getElementById('refreshInterval').value
+    };
+    
+    localStorage.setItem('siem_settings', JSON.stringify(settings));
+    alert('Settings saved successfully!');
+}
+
+function resetSettings() {
+    if (confirm('Reset all settings to defaults?')) {
+        localStorage.removeItem('siem_settings');
+        document.getElementById('failedLoginThreshold').value = 1;
+        document.getElementById('riskSensitivity').value = 'medium';
+        document.getElementById('dataSource').value = 'cert';
+        document.getElementById('dataRetention').value = 90;
+        document.getElementById('refreshInterval').value = 30;
+        alert('Settings reset to defaults');
+    }
+}
+
+// Load saved settings
+window.addEventListener('load', function() {
+    const saved = localStorage.getItem('siem_settings');
+    if (saved) {
+        const settings = JSON.parse(saved);
+        document.getElementById('failedLoginThreshold').value = settings.failedLoginThreshold;
+        document.getElementById('riskSensitivity').value = settings.riskSensitivity;
+        document.getElementById('dataSource').value = settings.dataSource;
+        document.getElementById('dataRetention').value = settings.dataRetention;
+        document.getElementById('refreshInterval').value = settings.refreshInterval;
+    }
+});
+</script>
+
+</body>
+</html>

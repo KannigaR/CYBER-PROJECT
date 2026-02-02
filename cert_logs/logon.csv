@@ -1,0 +1,11 @@
+user,activity,timestamp
+user1,login,2025-01-30 08:00:00
+user1,logoff,2025-01-30 08:15:00
+user1,logoff,2025-01-30 09:00:00
+user2,login,2025-01-30 08:05:00
+user2,logoff,2025-01-30 08:20:00
+user3,login,2025-01-30 08:10:00
+user3,logoff,2025-01-30 08:25:00
+user3,logoff,2025-01-30 09:30:00
+user4,login,2025-01-30 08:12:00
+user4,logoff,2025-01-30 08:30:00

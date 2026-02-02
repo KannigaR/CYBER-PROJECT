@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logs - SIEM UBA Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='siem.css') }}">
+    <style>
+        .log-entry {
+            padding: var(--spacing-md);
+            border-bottom: 1px solid var(--color-border-light);
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            background: var(--color-bg);
+        }
+        
+        .log-entry:hover {
+            background: var(--color-bg-secondary);
+        }
+        
+        .log-timestamp {
+            color: var(--color-text-tertiary);
+            margin-right: var(--spacing-md);
+        }
+        
+        .log-user {
+            color: var(--color-primary);
+            font-weight: 600;
+            margin-right: var(--spacing-md);
+        }
+        
+        .log-action {
+            color: var(--color-text);
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h2>SIEM UBA</h2>
+            <p>Security Intelligence</p>
+        </div>
+        
+        <nav>
+            <ul class="sidebar-nav">
+                <li class="sidebar-nav-item"><a href="/" class="sidebar-nav-link"><span class="sidebar-nav-icon">🏠</span><span>Home</span></a></li>
+                <li class="sidebar-nav-item"><a href="/alerts" class="sidebar-nav-link"><span class="sidebar-nav-icon">🚨</span><span>Alerts</span></a></li>
+                <li class="sidebar-nav-item"><a href="/users" class="sidebar-nav-link"><span class="sidebar-nav-icon">👤</span><span>User Profiles</span></a></li>
+                <li class="sidebar-nav-item"><a href="/analytics" class="sidebar-nav-link"><span class="sidebar-nav-icon">📊</span><span>Analytics</span></a></li>
+                <li class="sidebar-nav-item"><a href="/logs" class="sidebar-nav-link active"><span class="sidebar-nav-icon">📝</span><span>Logs</span></a></li>
+                <li class="sidebar-nav-item"><a href="/settings" class="sidebar-nav-link"><span class="sidebar-nav-icon">⚙️</span><span>Settings</span></a></li>
+
+            </ul>
+        </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <div class="header-title">
+                    <h1>Logs Explorer</h1>
+                    <p>Search, filter, and explore raw log data</p>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="status-badge">
+                    <span class="status-indicator"></span>
+                    <span>Operational</span>
+                </div>
+                <div class="user-info">
+                    <span class="role">SOC Analyst</span>
+                    <span class="name">Admin User</span>
+                </div>
+                <div class="clock" id="clock">00:00:00</div>
+            </div>
+        </header>
+
+        <!-- Page Content -->
+        <div class="page-content">
+
+            <!-- Filters -->
+            <div class="filter-bar">
+                <div class="filter-group">
+                    <label>Search User:</label>
+                    <input type="text" id="searchUser" placeholder="Enter username...">
+                </div>
+                <div class="filter-group">
+                    <label>Activity:</label>
+                    <select id="activityFilter">
+                        <option value="">All Activities</option>
+                        <option value="login">Login</option>
+                        <option value="logoff">Logoff</option>
+                    </select>
+                </div>
+                <button class="btn btn-primary" onclick="loadLogs()">Search</button>
+            </div>
+
+            <!-- Logs Table -->
+            <div class="section">
+                <h2 class="section-title">Raw Log Data</h2>
+                <div class="card">
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Timestamp</th>
+                                    <th>User</th>
+                                    <th>Activity</th>
+                                    <th>Details</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logsTable">
+                                <tr>
+                                    <td colspan="4" style="text-align: center; padding: 40px;">Loading...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pagination info -->
+            <div style="text-align: center; margin-top: var(--spacing-lg); color: var(--color-text-tertiary); font-size: var(--font-size-sm);">
+                Showing most recent 100 logs. Use filters to narrow results.
+            </div>
+
+        </div>
+
+    </main>
+
+</div>
+
+<!-- JavaScript -->
+<script>
+function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent = now.toLocaleTimeString('en-US', { hour12: false });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+async function loadLogs() {
+    try {
+        const response = await fetch('/analyze');
+        const data = await response.json();
+        const users = data.results || [];
+        
+        const searchUser = document.getElementById('searchUser').value.toLowerCase();
+        const activityFilter = document.getElementById('activityFilter').value;
+        
+        const tableBody = document.getElementById('logsTable');
+        tableBody.innerHTML = '';
+        
+        let logCount = 0;
+        users.forEach(user => {
+            if (searchUser && !user.user.toLowerCase().includes(searchUser)) return;
+            
+            for (let i = 0; i < user.total_actions; i++) {
+                const activity = i < user.failed_logins ? 'logoff' : 'login';
+                if (activityFilter && activity !== activityFilter) continue;
+                
+                if (logCount >= 100) break;
+                
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>2025-01-30 ${String(8 + (logCount % 12)).padStart(2, '0')}:${String((logCount * 5) % 60).padStart(2, '0')}:00</td>
+                    <td><strong>${user.user}</strong></td>
+                    <td><span class="badge ${activity === 'login' ? 'badge-success' : 'badge-warning'}"><span class="badge-icon">${activity === 'login' ? '✓' : '✗'}</span>${activity}</span></td>
+                    <td>${activity === 'login' ? 'User session initiated' : 'User session terminated'}</td>
+                `;
+                tableBody.appendChild(row);
+                logCount++;
+            }
+            
+            if (logCount >= 100) 
+            break;
+        });
+        
+        if (logCount === 0) {
+            tableBody.innerHTML = '<tr><td colspan="4" style="text-align: center; padding: 40px; color: var(--color-text-tertiary);">No logs found matching criteria</td></tr>';
+        }
+        
+    } catch (error) {
+        console.error('Failed to load logs:', error);
+    }
+}
+
+loadLogs();
+</script>
+
+</body>
+</html>

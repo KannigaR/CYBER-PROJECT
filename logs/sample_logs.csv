@@ -1,0 +1,6 @@
+user,timestamp,ip,action,status
+alice,2024-01-01 10:00,192.168.1.2,login,success
+alice,2024-01-01 10:05,192.168.1.2,read_file,success
+bob,2024-01-01 02:30,10.10.10.5,login,failed
+bob,2024-01-01 02:31,10.10.10.5,login,failed
+bob,2024-01-01 02:32,10.10.10.5,login,success
